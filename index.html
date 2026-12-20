@@ -479,13 +479,18 @@
     height:var(--vh,100dvh);
     display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
     padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom));
-    gap:12px;text-align:center;overflow-y:auto;
+    gap:12px;text-align:center;overflow-y:auto;overflow-x:hidden;
     background:
       radial-gradient(100% 60% at 50% 0%, rgba(255,140,50,.18), transparent 60%),
       radial-gradient(120% 100% at 50% 40%, rgba(40,24,15,.97), rgba(8,6,5,.99) 72%);
     backdrop-filter:blur(7px);
     -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    -ms-overflow-style:none;
   }
+  .screen::-webkit-scrollbar{width:0;height:0;display:none}
+  html,body,#game{scrollbar-width:none;-ms-overflow-style:none}
+  html::-webkit-scrollbar,body::-webkit-scrollbar,#game::-webkit-scrollbar{width:0;height:0;display:none}
   .screen > *:first-child{margin-top:auto}
   .screen > *:last-child{margin-bottom:auto}
   .screen.hidden{display:none}
@@ -797,6 +802,19 @@
   .admTab.on{background:linear-gradient(180deg,#ffd884,#ffad36);border-color:transparent;color:#2a1708}
   .admRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .admRow .admNum{flex:1;min-width:96px}
+  .bmPicker{position:fixed;inset:0;z-index:2147484100;display:none;align-items:flex-end;justify-content:center;padding:14px;background:rgba(10,7,5,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .bmPicker.show{display:flex}
+  .bmPickerCard{width:min(100%,420px);max-height:min(72vh,520px);overflow:hidden;border-radius:20px;background:linear-gradient(180deg,#3a281d,#1f140e);border:1px solid rgba(255,210,140,.28);box-shadow:0 20px 50px rgba(0,0,0,.6);padding:12px}
+  .bmPickerTitle{font-size:13px;font-weight:900;color:#ffe2b0;margin:2px 2px 10px}
+  .bmPickerList{display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:min(56vh,420px);padding-right:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .bmPickerList::-webkit-scrollbar{width:0;height:0;display:none}
+  .bmPickerOpt{width:100%;text-align:left;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:11px 12px;background:rgba(255,255,255,.05);color:#f2e4cf;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+  .bmPickerOpt.on{background:linear-gradient(180deg,#ffd884,#ffad36);color:#2a1708;border-color:transparent}
+  .bmPickerClose{margin-top:8px;width:100%;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;background:rgba(255,255,255,.05);color:#d8c7b2;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+  .pickBtn{width:100%;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#f3e7d8;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .pickBtn::after{content:'▾';flex:none;color:#ffcc7a;font-size:11px}
+  .pickBtn:active{transform:scale(.99)}
+  select.pickNative{position:absolute!important;opacity:0!important;pointer-events:none!important;width:0!important;height:0!important;padding:0!important;border:0!important;min-width:0!important;min-height:0!important;max-width:0!important;max-height:0!important}
   .admBtn.sm{padding:7px 9px;font-size:10.5px;flex:none}
   .admNote{font-size:10.5px;line-height:1.35;color:#c3ae98;font-weight:650}
   .admState{padding:9px 10px;border-radius:11px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08);font-size:11px;line-height:1.45;color:#e8d6c0;font-weight:700;white-space:pre-wrap}
@@ -956,8 +974,6 @@
   .prepBtn.secondary{color:#f3e4d0;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);box-shadow:none}
   .prepBtn:active{transform:scale(.98)}
   .prepBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.1);font-size:10px;font-weight:900;color:#ffd884}
-  .prepDoneMark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:44px;opacity:0;transform:scale(.7);transition:opacity .2s,transform .25s}
-  .prepDoneMark.show{opacity:1;transform:scale(1)}
 
   @media (max-height:760px){
     .modeBtn{padding:7px 4px;font-size:10px}
@@ -1706,7 +1722,6 @@
         <div class="prepDrink hidden" id="prepDrinkInfo">Клиент просит: <i id="prepDrinkDot"></i><b id="prepDrinkName"></b></div>
         <div class="prepStage" id="prepStage">
           <canvas id="prepCanvas"></canvas>
-          <div class="prepDoneMark" id="prepDone">✅</div>
         </div>
         <div class="prepProgress"><i id="prepFill"></i></div>
         <div class="drinkPick hidden" id="prepDrinkPick"></div>
@@ -1988,15 +2003,19 @@
         <div class="promoStepHead"><b>1</b><span>Код и награда</span></div>
         <div class="acInput">
           <input class="admNum" id="admPromoCode" type="text" maxlength="16" placeholder="КОД (RU/EN)">
-          <select class="admNum" id="admPromoType"></select>
+          <select class="admNum pickNative" id="admPromoType"></select>
+          <button type="button" class="pickBtn" data-pick-for="admPromoType">...</button>
         </div>
         <div class="acInput">
           <input class="admNum" id="admPromoValue" type="text" placeholder="значение / id">
-          <select class="admNum" id="admPromoReset"></select>
+          <select class="admNum pickNative" id="admPromoReset"></select>
+          <button type="button" class="pickBtn" data-pick-for="admPromoReset">...</button>
         </div>
         <div class="acInput">
-          <select class="admNum" id="admPromoPet"></select>
-          <select class="admNum" id="admPromoSkin"></select>
+          <select class="admNum pickNative" id="admPromoPet"></select>
+          <button type="button" class="pickBtn" data-pick-for="admPromoPet">...</button>
+          <select class="admNum pickNative" id="admPromoSkin"></select>
+          <button type="button" class="pickBtn" data-pick-for="admPromoSkin">...</button>
         </div>
         <div class="promoStepHead"><b>2</b><span>Условия действия</span></div>
         <div class="acInput">
@@ -2032,11 +2051,12 @@
         </div>
         <div class="dirForm">
           <input class="admNum" id="dirName" type="text" maxlength="24" placeholder="Название сценария">
-          <select class="admNum" id="dirDelay">
+          <select class="admNum pickNative" id="dirDelay">
             <option value="0.2">0.2 сек</option><option value="0.5" selected>0.5 сек</option>
             <option value="1">1 сек</option><option value="2">2 сек</option><option value="3">3 сек</option><option value="5">5 сек</option>
           </select>
-          <select class="admNum" id="dirAction">
+          <button type="button" class="pickBtn" data-pick-for="dirDelay">0.5 сек</button>
+          <select class="admNum pickNative" id="dirAction">
             <option value="fire">Огонь</option><option value="ice">Лёд</option><option value="spark">Искры</option>
             <option value="smoke">Дым</option><option value="flash">Вспышка</option><option value="shake">Тряска</option>
             <option value="hearts">Сердца</option><option value="rain">Дождь</option>
@@ -2049,6 +2069,7 @@
             <option value="neworder">Новый клиент</option><option value="pause">Пауза</option>
             <option value="speed">Скорость</option><option value="sound">Звук</option>
           </select>
+          <button type="button" class="pickBtn" data-pick-for="dirAction">Огонь</button>
           <input class="admNum" id="dirValue" type="text" placeholder="значение (например: vip, angry, ...)">
           <input class="admNum" id="dirNote" type="text" maxlength="40" placeholder="подпись / комментарий">
         </div>
@@ -2072,7 +2093,14 @@
   </div>
 
   <div class="dirStage hidden" id="dirStage" aria-hidden="true"><div class="dirFx" id="dirFx"></div><div class="dirCaption" id="dirCaption"></div></div>
-  <div class="dirDock hidden" id="dirDock">
+  <div class="bmPicker" id="bmPicker" aria-hidden="true">
+  <div class="bmPickerCard">
+    <div class="bmPickerTitle" id="bmPickerTitle">Выберите</div>
+    <div class="bmPickerList" id="bmPickerList"></div>
+    <button class="bmPickerClose" id="bmPickerClose" type="button">Отмена</button>
+  </div>
+</div>
+<div class="dirDock hidden" id="dirDock">
     <button type="button" data-dir-live="fire">Огонь</button>
     <button type="button" data-dir-live="ice">Лёд</button>
     <button type="button" data-dir-live="spark">Искры</button>
@@ -2259,9 +2287,10 @@
     hurry: { label:'Торопыга', tip:1.3, score:1,   dur:.66, cls:'hurry' },
     kid:   { label:'Ребёнок',  tip:.8,  score:.9,  dur:1.32, kid:true, cls:'kid' },
     vip:   { label:'VIP',      tip:2,   score:1.3, dur:.9,  cls:'vip' },
-    critic:{ label:'Критик',   tip:1,   score:1,   dur:1,   critic:true, cls:'critic' }
+    critic:{ label:'Критик',   tip:1,   score:1,   dur:1,   critic:true, cls:'critic' },
+    architect:{ label:'Архитектор', tip:1.8, score:1.6, dur:.95, cls:'vip', architect:true }
   };
-  const SB_CLIENTS = ['normal','hurry','kid','vip','critic'];
+  const SB_CLIENTS = ['normal','hurry','kid','vip','critic','architect'];
   const SB_MUSIC = ['sandbox','classic','menu','zen','endless','hardcore','timeattack','rush','realistic'];
   const SB_LOOK = {
     shirt:[
@@ -2281,7 +2310,7 @@
   };
   const SB_CFG_DEF = {
     first:'random',
-    w:{ normal:60, hurry:15, kid:14, vip:8, critic:6 },
+    w:{ normal:60, hurry:15, kid:14, vip:8, critic:6, architect:8 },
     maxOrders:0, lives:5, patience:1, speed:1, realistic:1,
     minLayers:2, maxLayers:6, maxPatties:2, maxSauce:1,
     sidesChance:22, sideOnlyChance:16, maxSides:2, bigChance:16,
@@ -2401,6 +2430,7 @@
       for(let i = 0; i < pool.length; i++){ r -= pool[i].w; if(r <= 0) return pool[i].id; }
       return pool[0].id;
     }
+    if(S.mode === 'hardcore' && !S.campaign && S.served > 0 && Math.random() < .12) return 'architect';
     let total = 0;
     const pool = [];
     for(let i = 0; i < CLIENT_TYPES.length; i++){
@@ -5365,6 +5395,10 @@
 
   /* ---------------- order generation ---------------- */
   function makeOrder(){
+    if(S.client === 'architect'){
+      S.meal = { combo:true, big:true, architect:true };
+      return ['patty','cheese','bun_top','patty','cheese','bun_top','cola'];
+    }
     if(S.sandbox && S.sandbox.items && S.sandbox.items.length){
       const items = S.sandbox.items;
       const hasFill = items.some(function(x){ return XMAS_SIDES.indexOf(x) < 0; });
@@ -5774,6 +5808,89 @@
     el.achScreen.classList.remove('hidden');
   }
 
+
+  /* ---------------- custom pickers ---------------- */
+  function bmPickLabel(sel){
+    if(!sel) return '...';
+    const o = sel.options[sel.selectedIndex];
+    return o ? o.textContent : (sel.options[0] ? sel.options[0].textContent : '...');
+  }
+  function bmPickSync(root){
+    const scope = root || document;
+    const btns = scope.querySelectorAll ? scope.querySelectorAll('[data-pick-for],[data-pick-sel],[data-pick-dir]') : [];
+    for(let i=0;i<btns.length;i++){
+      const b = btns[i];
+      let sel = null;
+      if(b.dataset.pickFor) sel = document.getElementById(b.dataset.pickFor);
+      else if(b.dataset.pickSel) sel = document.querySelector('[data-sbs="'+b.dataset.pickSel+'"]');
+      else if(b.dataset.pickDir){
+        const p = b.dataset.pickDir.split(':');
+        sel = document.querySelector('[data-dir-i="'+p[0]+'"][data-dir-k="'+p[1]+'"]');
+      }
+      if(sel){
+        b.textContent = bmPickLabel(sel);
+        b.disabled = !!sel.disabled;
+        b.style.opacity = sel.disabled ? '.45' : '';
+      }
+    }
+  }
+  let BM_PICK_SEL = null;
+  function bmPickOpen(sel, title){
+    if(!sel || sel.disabled) return;
+    BM_PICK_SEL = sel;
+    const m = document.getElementById('bmPicker');
+    const list = document.getElementById('bmPickerList');
+    const ttl = document.getElementById('bmPickerTitle');
+    ttl.textContent = title || 'Выберите';
+    let html = '';
+    for(let i=0;i<sel.options.length;i++){
+      const o = sel.options[i];
+      const val = String(o.value).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+      const txt = String(o.textContent).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html += '<button type="button" class="bmPickerOpt'+(o.selected?' on':'')+'" data-pick-val="'+val+'">'+txt+'</button>';
+    }
+    list.innerHTML = html;
+    m.classList.add('show');
+  }
+  function bmPickClose(){
+    BM_PICK_SEL = null;
+    const m = document.getElementById('bmPicker');
+    if(m) m.classList.remove('show');
+  }
+  document.addEventListener('click', function(e){
+    const close = e.target.closest('#bmPickerClose');
+    if(close){ bmPickClose(); return; }
+    const picker = document.getElementById('bmPicker');
+    if(picker && picker.classList.contains('show') && e.target === picker){ bmPickClose(); return; }
+    const opt = e.target.closest('.bmPickerOpt');
+    if(opt && BM_PICK_SEL){
+      BM_PICK_SEL.value = opt.getAttribute('data-pick-val');
+      BM_PICK_SEL.dispatchEvent(new Event('change', {bubbles:true}));
+      bmPickSync();
+      bmPickClose();
+      return;
+    }
+    const bf = e.target.closest('[data-pick-for]');
+    if(bf){
+      const sel = document.getElementById(bf.dataset.pickFor);
+      bmPickOpen(sel, 'Выберите');
+      return;
+    }
+    const bs = e.target.closest('[data-pick-sel]');
+    if(bs){
+      const sel = document.querySelector('[data-sbs="'+bs.dataset.pickSel+'"]');
+      const row = bs.closest('.sbCfgRow');
+      bmPickOpen(sel, row && row.querySelector('span') ? row.querySelector('span').textContent : 'Выберите');
+      return;
+    }
+    const bd = e.target.closest('[data-pick-dir]');
+    if(bd){
+      const p = bd.dataset.pickDir.split(':');
+      const sel = document.querySelector('[data-dir-i="'+p[0]+'"][data-dir-k="'+p[1]+'"]');
+      bmPickOpen(sel, p[1] === 'delay' ? 'Задержка' : 'Действие');
+      return;
+    }
+  });
   /* ---------------- admin panel ---------------- */
   const DIR_SPEED = { v:1 };
   let ADM_TAB = 'grant';
@@ -5783,10 +5900,11 @@
     const n = Math.floor(Number(v));
     return !isFinite(n) ? fb : Math.max(min, Math.min(max, n));
   }
+  function adminVisible(){ return false; }
   function renderAdmin(){
     renderAdminPromo();
     renderAdminDynamic();
-    if(el.adminNavBtn) el.adminNavBtn.hidden = !(window.__bmAdminUnlocked || profile.sbxAdmin);
+    if(el.adminNavBtn) el.adminNavBtn.hidden = !adminVisible();
   }
   function setAdmTab(tab){
     ADM_TAB = tab;
@@ -5802,7 +5920,7 @@
     if(ADM_TAB === 'grant'){
       html = '<div class="adminCard"><div class="acTop"><b>Выдача ресурсов</b><span>мгновенно</span></div>' +
         '<div class="admRow"><input class="admNum" id="admAmount" type="number" inputmode="numeric" value="1000">' +
-        '<select class="admNum" id="admTarget"><option value="coins">Монеты</option><option value="burgers">Бургеры</option><option value="pp">Очки перерождения</option><option value="prestige">Уровень перерождения</option><option value="score">Счёт в забеге</option><option value="lives">Жизни в забеге</option><option value="freezes">Заморозки</option><option value="hints">Подсказки</option><option value="skips">Пропуски</option></select></div>' +
+        '<select class="admNum pickNative" id="admTarget"><option value="coins">Монеты</option><option value="burgers">Бургеры</option><option value="pp">Очки перерождения</option><option value="prestige">Уровень перерождения</option><option value="score">Счёт в забеге</option><option value="lives">Жизни в забеге</option><option value="freezes">Заморозки</option><option value="hints">Подсказки</option><option value="skips">Пропуски</option></select><button type="button" class="pickBtn" data-pick-for="admTarget"></button></div>' +
         '<div class="acBtns"><button class="admBtn" type="button" data-adm-act="give">Выдать</button></div>' +
         '<div class="admNote">Количество берётся из поля выше. Для счёта и жизней нужна активная смена.</div></div>' +
         '<div class="adminCard"><div class="acTop"><b>Разблокировка</b><span>всё сразу</span></div>' +
@@ -5817,9 +5935,9 @@
         '<div class="admRow"><button class="admBtn" type="button" data-adm-act="end">Завершить</button></div></div>' +
         '<div class="adminCard"><div class="acTop"><b>Значения</b></div>' +
         '<div class="admRow"><input class="admNum" id="admValue" type="number" inputmode="numeric" value="10">' +
-        '<select class="admNum" id="admField"><option value="patience">Терпение</option><option value="score">Счёт</option><option value="coins">Монеты</option><option value="lives">Жизни</option><option value="freezes">Заморозки</option><option value="hints">Подсказки</option><option value="skips">Пропуски</option></select></div>' +
+        '<select class="admNum pickNative" id="admField"><option value="patience">Терпение</option><option value="score">Счёт</option><option value="coins">Монеты</option><option value="lives">Жизни</option><option value="freezes">Заморозки</option><option value="hints">Подсказки</option><option value="skips">Пропуски</option></select><button type="button" class="pickBtn" data-pick-for="admField"></button></div>' +
         '<div class="acBtns"><button class="admBtn" type="button" data-adm-act="setField">Установить</button></div>' +
-        '<div class="admRow"><select class="admNum" id="admClient">' + ADM_CLIENT_IDS.map(function(id){ const c = CLIENT_DEFS[id] || {label:id}; return '<option value="'+id+'">'+c.label+'</option>'; }).join('') + '</select>' +
+        '<div class="admRow"><select class="admNum pickNative" id="admClient">' + ADM_CLIENT_IDS.map(function(id){ const c = CLIENT_DEFS[id] || {label:id}; return '<option value="'+id+'">'+c.label+'</option>'; }).join('') + '</select><button type="button" class="pickBtn" data-pick-for="admClient"></button>' +
         '<button class="admBtn" type="button" data-adm-act="setClient">Клиент</button></div>' +
         '<div class="admRow"><input class="admNum" id="admOrderText" type="text" placeholder="patty,cheese,bun_top">' +
         '<button class="admBtn" type="button" data-adm-act="setOrder">Заказ</button></div></div>' +
@@ -5834,6 +5952,7 @@
         '<div class="adminCard"><div class="acTop"><b>Статус</b></div><div class="admState" id="admState">Профиль хранится локально.</div></div>';
     }
     el.admDynamic.innerHTML = html;
+    bmPickSync(el.admDynamic);
   }
   function adminGive(){
     const target = (document.getElementById('admTarget') || {}).value || 'coins';
@@ -5946,14 +6065,15 @@
         let dopts = '';
         for(let k = 0; k < delays.length; k++) dopts += '<option value="'+delays[k]+'"'+(Number(s.delay)===delays[k]?' selected':'')+'>'+delays[k]+'с</option>';
         return '<div class="dirStep"><span class="dn">'+(i+1)+'</span>' +
-          '<select data-dir-i="'+i+'" data-dir-k="delay">'+dopts+'</select>' +
-          '<select data-dir-i="'+i+'" data-dir-k="action">'+opts+'</select>' +
+          '<select class="pickNative" data-dir-i="'+i+'" data-dir-k="delay">'+dopts+'</select><button type="button" class="pickBtn" data-pick-dir="'+i+':delay"></button>' +
+          '<select class="pickNative" data-dir-i="'+i+'" data-dir-k="action">'+opts+'</select><button type="button" class="pickBtn" data-pick-dir="'+i+':action"></button>' +
           '<input data-dir-i="'+i+'" data-dir-k="value" type="text" value="'+dirEsc(s.value)+'" placeholder="значение">' +
           '<input data-dir-i="'+i+'" data-dir-k="note" type="text" value="'+dirEsc(s.note)+'" placeholder="подпись">' +
           '<button class="dx" type="button" data-dir-del="'+i+'">×</button></div>';
       }).join('');
     }
     if(el.dirStepCount) el.dirStepCount.textContent = DIR_STEPS.length + ' шагов';
+    bmPickSync(el.dirSteps);
   }
   function dirRenderSaved(){
     if(!el.dirSaved) return;
@@ -5967,6 +6087,7 @@
     if(S.running) return;
     hideAllScreens();
     dirRenderSteps(); dirRenderSaved();
+    bmPickSync(el.directorScreen);
     el.directorScreen.classList.remove('hidden');
   }
   function dirAdd(){
@@ -6065,6 +6186,7 @@
   }
 
   function openAdmin(){
+    if(!adminVisible()) return;
     if(S.running && !S.paused) togglePause(true);
     hideTutorial();
     hideAllScreens();
@@ -6345,7 +6467,7 @@
       }
     }
     if(el.sandboxCount) el.sandboxCount.textContent = profile.recipes.length + ' рец.';
-    if(el.adminNavBtn) el.adminNavBtn.hidden = !(window.__bmAdminUnlocked || profile.sbxAdmin);
+    if(el.adminNavBtn) el.adminNavBtn.hidden = !adminVisible();
     el.sandboxBtn.classList.toggle('locked', !sandboxUnlocked());
     if(el.skinCount){
       let ownedN = 0;
@@ -6583,7 +6705,7 @@
     for(let i = 0; i < opts.length; i++){
       o += '<option value="' + opts[i][0] + '"' + (sbGet(path) === opts[i][0] ? ' selected' : '') + '>' + opts[i][1] + '</option>';
     }
-    return '<div class="sbCfgRow"><span>' + label + '</span><select data-sbs="' + path + '">' + o + '</select></div>';
+    return '<div class="sbCfgRow"><span>' + label + '</span><select class="pickNative" data-sbs="' + path + '">' + o + '</select><button type="button" class="pickBtn" data-pick-sel="' + path + '"></button></div>';
   }
   function sbCfgLooks(kind, path, label){
     const list = SB_LOOK[kind], cur = sbGet(path);
@@ -6599,7 +6721,7 @@
     const box = document.getElementById('sbAvaPreview');
     if(!box) return;
     const id = sbCfg().first, cd = CLIENT_DEFS[id] || CLIENT_DEFS.normal;
-    ['vip','critic','hurry','kid'].forEach(function(x){ box.classList.remove('cl-' + x); });
+    ['vip','critic','hurry','kid','architect'].forEach(function(x){ box.classList.remove('cl-' + x); });
     if(cd.cls) box.classList.add('cl-' + cd.cls);
     ['happy','idle','worried','angry','shock','love'].forEach(function(x){ box.classList.remove('m-' + x); });
     box.classList.add(id==='critic'?'worried':id==='hurry'?'idle':id==='kid'?'love':'happy');
@@ -6633,13 +6755,14 @@
     let h = '';
     h += '<div class="sbCfgSec">Кто придёт</div>';
     h += sbCfgSelect('first', 'Первый клиент', [
-      ['random','Случайно'], ['normal','Обычный'], ['hurry','Торопыга'], ['kid','Ребёнок'], ['vip','VIP'], ['critic','Критик']
+      ['random','Случайно'], ['normal','Обычный'], ['hurry','Торопыга'], ['kid','Ребёнок'], ['vip','VIP'], ['critic','Критик'], ['architect','Архитектор']
     ]);
     h += sbCfgRange('w.normal', 'Обычные', 0, 100, 1);
     h += sbCfgRange('w.hurry', 'Торопыги', 0, 100, 1);
     h += sbCfgRange('w.kid', 'Дети', 0, 100, 1);
     h += sbCfgRange('w.vip', 'VIP', 0, 100, 1);
     h += sbCfgRange('w.critic', 'Критики', 0, 100, 1);
+    h += sbCfgRange('w.architect', 'Архитекторы', 0, 100, 1);
     h += sbCfgSwitch('showBadge', 'Показывать бейдж клиента');
     h += sbCfgSwitch('permBonuses', 'Вечные бонусы клиентов');
     h += '<div class="sbCfgSec">Скримеры</div>';
@@ -6690,6 +6813,7 @@
     h += sbCfgRange('draftMax', 'Макс. слоёв в рецепте', 1, 12, 1);
     h += '<button class="sbReset" type="button" id="sbCfgReset">Сбросить настройки</button>';
     el.sbCfgBody.innerHTML = h;
+    bmPickSync(el.sbCfgBody);
     const cfgN = el.sbCfgBody.querySelectorAll('[data-sbr],[data-sbt],[data-sbs],[data-sbl],[data-sbf]').length;
     if(el.sbCfgCount) el.sbCfgCount.textContent = cfgN;
     if(el.sbCfgOpenCount) el.sbCfgOpenCount.textContent = cfgN;
@@ -6973,6 +7097,7 @@
     el.admPromoPet.style.opacity = t === 'pet' ? '1' : '.45';
     el.admPromoSkin.disabled = t !== 'skin';
     el.admPromoSkin.style.opacity = t === 'skin' ? '1' : '.45';
+    bmPickSync();
   }
   function renderAdminPromo(){
     const curType = el.admPromoType.value;
@@ -6990,6 +7115,7 @@
     updatePromoFields();
     if(!profile.promo.codes.length){
       el.admPromoList.innerHTML = '<div class="promoItem"><span>Кодов пока нет</span></div>';
+      bmPickSync();
       return;
     }
     el.admPromoList.innerHTML = profile.promo.codes.map((c,i) => {
@@ -7020,6 +7146,7 @@
         showToast('Админ','Промокод удалён');
       });
     }
+    bmPickSync();
   }
   function createPromo(){
     const raw = el.admPromoCode.value;
@@ -7746,6 +7873,7 @@
     void el.orderCard.offsetWidth;
     el.orderCard.classList.add('new');
     setClientBadge();
+    if(S.client === 'architect') showFloat('Я архитектор!', false, '2 бургера и напиток любой');
   }
 
   function throwSnow(){
@@ -7838,7 +7966,6 @@
       fill: document.getElementById('prepFill'),
       stage: document.getElementById('prepStage'),
       canvas: document.getElementById('prepCanvas'),
-      done: document.getElementById('prepDone'),
       drinkInfo: document.getElementById('prepDrinkInfo'),
       drinkDot: document.getElementById('prepDrinkDot'),
       drinkName: document.getElementById('prepDrinkName'),
@@ -7888,7 +8015,6 @@
     pe.hint.textContent = cfg.hint;
     pe.step.textContent = (S.placed+1) + '/' + S.order.length;
     pe.fill.style.transform = 'scaleX(0)';
-    pe.done.classList.remove('show');
     if(pe.drinkInfo){
       const isDrink = cfg.type === 'drink';
       pe.drinkInfo.classList.toggle('hidden', !isDrink);
@@ -7926,7 +8052,6 @@
     if(R.progress >= 1 && !R.done){
       R.done = true; R.doneAt = performance.now();
       const pe = prepEls();
-      pe.done.classList.add('show');
       pe.hint.textContent = 'Готово! Кладём в заказ...';
       tone(880,.08,'sine',.05); tone(1320,.12,'sine',.04,.07);
       buzz(12);
@@ -8392,7 +8517,7 @@ function bmSliceView(c,id,W,H,t){
   const g=bmIngGeom(id,W*.26);
   const rx=g.rx, ry=id==='onion'?rx:g.ry, h=g.h;
   const boardTop=H*.65-W*.198;
-  const cy=id==='tomato'?boardTop-ry-h*.5:H*.49;
+  const cy=id==='tomato'?boardTop+ry*.75:H*.49;
   const n=(REAL_PREP[id] ? REAL_PREP[id].cuts : 0) + 1;
   const pieceW=rx*2/n;
   const gap=W*.016;
